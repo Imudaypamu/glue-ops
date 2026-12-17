@@ -1,0 +1,72 @@
+{
+  "name": "glue-ops",
+  "displayName": "Glue Ops: AWS Glue Jobs, Runs & Cost",
+  "description": "Operate AWS Glue from VS Code. Includes a jobs and crawlers tree with last-run status, a run and DPU cost dashboard with failure clustering and right-sizing hints, a Glue PySpark linter with 17 rules and quick fixes (bookmarks, job.commit, collect, coalesce(1), secrets), script download and upload, and snippets.",
+  "version": "1.0.0",
+  "publisher": "imudaypamu",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "galleryBanner": { "color": "#4d27a8", "theme": "dark" },
+  "repository": { "type": "git", "url": "https://github.com/Imudaypamu/glue-ops.git" },
+  "bugs": { "url": "https://github.com/Imudaypamu/glue-ops/issues" },
+  "homepage": "https://github.com/Imudaypamu/glue-ops#readme",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Linters", "Snippets", "Visualization", "Other"],
+  "keywords": ["aws", "glue", "etl", "pyspark", "spark", "dpu", "job bookmarks", "crawler", "data engineering", "finops"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:python"],
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "glueOps", "title": "Glue Ops", "icon": "media/glue.svg" }] },
+    "views": { "glueOps": [{ "id": "glueOps.resources", "name": "Jobs & Crawlers", "icon": "media/glue.svg" }] },
+    "viewsWelcome": [{ "view": "glueOps.resources", "contents": "[Open dashboard](command:glueOps.dashboard)\n[Try demo dashboard](command:glueOps.demoDashboard)" }],
+    "commands": [
+      { "command": "glueOps.dashboard", "title": "Open Runs & Cost Dashboard", "category": "Glue Ops", "icon": "$(graph)" },
+      { "command": "glueOps.demoDashboard", "title": "Open Demo Dashboard", "category": "Glue Ops" },
+      { "command": "glueOps.refresh", "title": "Refresh", "category": "Glue Ops", "icon": "$(refresh)" },
+      { "command": "glueOps.startJobRun", "title": "Start Job Run…", "category": "Glue Ops", "icon": "$(play)" },
+      { "command": "glueOps.startCrawler", "title": "Start Crawler", "category": "Glue Ops", "icon": "$(play)" },
+      { "command": "glueOps.openScript", "title": "Open Job Script", "category": "Glue Ops", "icon": "$(file-code)" },
+      { "command": "glueOps.uploadScript", "title": "Upload Script to S3…", "category": "Glue Ops", "icon": "$(cloud-upload)" },
+      { "command": "glueOps.openConsole", "title": "Open in Glue Studio", "category": "Glue Ops" },
+      { "command": "glueOps.toggleDemo", "title": "Toggle Demo Mode", "category": "Glue Ops" },
+      { "command": "glueOps.lintRules", "title": "Show Lint Rules", "category": "Glue Ops" },
+      { "command": "glueOps.disableRule", "title": "Disable Lint Rule", "category": "Glue Ops" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "glueOps.dashboard", "when": "view == glueOps.resources", "group": "navigation@1" },
+        { "command": "glueOps.refresh", "when": "view == glueOps.resources", "group": "navigation@2" },
+        { "command": "glueOps.toggleDemo", "when": "view == glueOps.resources", "group": "more" }
+      ],
+      "view/item/context": [
+        { "command": "glueOps.startJobRun", "when": "viewItem == glueJob", "group": "inline@1" },
+        { "command": "glueOps.dashboard", "when": "viewItem == glueJob", "group": "inline@2" },
+        { "command": "glueOps.openScript", "when": "viewItem == glueJob", "group": "1_main@1" },
+        { "command": "glueOps.startJobRun", "when": "viewItem == glueJob", "group": "1_main@2" },
+        { "command": "glueOps.openConsole", "when": "viewItem == glueJob", "group": "1_main@3" },
+        { "command": "glueOps.startCrawler", "when": "viewItem == glueCrawler", "group": "inline@1" }
+      ],
+      "editor/context": [{ "command": "glueOps.uploadScript", "when": "resourceLangId == python", "group": "9_glue" }],
+      "commandPalette": [{ "command": "glueOps.startCrawler", "when": "false" }, { "command": "glueOps.disableRule", "when": "false" }]
+    },
+    "snippets": [{ "language": "python", "path": "./snippets/glue.json" }],
+    "configuration": {
+      "title": "Glue Ops",
+      "properties": {
+        "glueOps.profile": { "type": "string", "default": "", "description": "AWS profile (empty = AWS_PROFILE / default chain)." },
+        "glueOps.region": { "type": "string", "default": "", "description": "AWS region override." },
+        "glueOps.cliPath": { "type": "string", "default": "aws", "description": "Path to the AWS CLI v2 executable." },
+        "glueOps.jobFilter": { "type": "string", "default": "", "description": "Regular expression to filter job names." },
+        "glueOps.days": { "type": "number", "default": 30, "description": "Days of run history in the dashboard." },
+        "glueOps.maxJobs": { "type": "number", "default": 60, "description": "Maximum jobs whose runs are loaded." },
+        "glueOps.runsPerJob": { "type": "number", "default": 100, "description": "Maximum runs loaded per job." },
+        "glueOps.dpuPrice": { "type": "number", "default": 0.44, "description": "USD per DPU-hour (standard execution)." },
+        "glueOps.flexDpuPrice": { "type": "number", "default": 0.29, "description": "USD per DPU-hour (Flex execution)." },
+        "glueOps.lint.enabled": { "type": "boolean", "default": true, "description": "Lint Python files that import awsglue." },
+        "glueOps.lint.disabledRules": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Rule codes to ignore, e.g. GL016." },
+        "glueOps.demoMode": { "type": "boolean", "default": false, "description": "Use synthetic jobs, runs and crawlers (no AWS account needed)." }
+      }
+    }
+  },
+  "scripts": { "test": "node test/run.js", "package": "npx @vscode/vsce package" }
+}

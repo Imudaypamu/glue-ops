@@ -1,0 +1,46 @@
+{
+  "Glue job skeleton": {
+    "prefix": "glue-job",
+    "description": "AWS Glue 4.0 PySpark job with bookmarks, logging and dynamic partition overwrite",
+    "body": [
+      "import sys",
+      "from awsglue.utils import getResolvedOptions",
+      "from awsglue.context import GlueContext",
+      "from awsglue.job import Job",
+      "from pyspark.context import SparkContext",
+      "from pyspark.sql import functions as F",
+      "",
+      "args = getResolvedOptions(sys.argv, [\"JOB_NAME\", \"${1:input_path}\", \"${2:output_path}\"])",
+      "glueContext = GlueContext(SparkContext.getOrCreate())",
+      "spark = glueContext.spark_session",
+      "spark.conf.set(\"spark.sql.sources.partitionOverwriteMode\", \"dynamic\")",
+      "logger = glueContext.get_logger()",
+      "job = Job(glueContext)",
+      "job.init(args[\"JOB_NAME\"], args)",
+      "",
+      "$0",
+      "",
+      "job.commit()"
+    ]
+  },
+  "Read from Data Catalog": {
+    "prefix": "glue-read-catalog",
+    "body": ["${1:df} = glueContext.create_dynamic_frame.from_catalog(", "    database=\"${2:db}\",", "    table_name=\"${3:table}\",", "    push_down_predicate=\"${4:dt >= '2024-01-01'}\",", "    transformation_ctx=\"${1:df}_src\",", ").toDF()"]
+  },
+  "Read S3 with file grouping": {
+    "prefix": "glue-read-s3",
+    "body": ["${1:df} = glueContext.create_dynamic_frame.from_options(", "    connection_type=\"s3\",", "    connection_options={\"paths\": [${2:args[\"input_path\"]}], \"recurse\": True, \"groupFiles\": \"inPartition\", \"groupSize\": \"134217728\"},", "    format=\"${3|json,csv,parquet|}\",", "    transformation_ctx=\"${1:df}_src\",", ").toDF()"]
+  },
+  "Write partitioned Parquet (catalog update)": {
+    "prefix": "glue-write-s3",
+    "body": ["sink = glueContext.getSink(", "    connection_type=\"s3\", path=${1:args[\"output_path\"]},", "    enableUpdateCatalog=True, updateBehavior=\"UPDATE_IN_DATABASE\",", "    partitionKeys=[\"${2:dt}\"], transformation_ctx=\"${3:sink}\",", ")", "sink.setFormat(\"glueparquet\", compression=\"snappy\")", "sink.setCatalogInfo(catalogDatabase=\"${4:db}\", catalogTableName=\"${5:table}\")", "sink.writeFrame(DynamicFrame.fromDF(${6:df}, glueContext, \"${3:sink}_dyf\"))"]
+  },
+  "Read secret from Secrets Manager": {
+    "prefix": "glue-secret",
+    "body": ["import boto3, json", "${1:secret} = json.loads(boto3.client(\"secretsmanager\").get_secret_value(SecretId=\"${2:prod/db}\")[\"SecretString\"])"]
+  },
+  "JDBC read with parallelism": {
+    "prefix": "glue-jdbc",
+    "body": ["${1:df} = glueContext.create_dynamic_frame.from_options(", "    connection_type=\"${2|postgresql,mysql,sqlserver,oracle|}\",", "    connection_options={\"useConnectionProperties\": \"true\", \"connectionName\": \"${3:conn}\", \"dbtable\": \"${4:schema.table}\",", "                        \"hashfield\": \"${5:id}\", \"hashpartitions\": \"${6:10}\"},", "    transformation_ctx=\"${1:df}_jdbc\",", ").toDF()"]
+  }
+}
